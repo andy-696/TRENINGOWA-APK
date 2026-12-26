@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#14111f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Forma</title>
+<style>
+:root{color-scheme:dark;--o:#ff8a1f;--g:#ffc24b;--t:#f6f1ea;--d:#a9a1b8}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font:15px/1.4 system-ui,sans-serif;color:var(--t);background:radial-gradient(circle at 10% 0,#5a2a12,transparent 45%),radial-gradient(circle at 100% 55%,#32205c,transparent 50%),#14111f;background-attachment:fixed;min-height:100vh;padding:calc(env(safe-area-inset-top) + 12px) 12px calc(env(safe-area-inset-bottom) + 100px)}
+main{max-width:460px;margin:auto}
+.c{background:#ffffff10;border:1px solid #ffffff20;border-radius:22px;padding:14px;margin-bottom:10px;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+button,input,.file{font:inherit;color:inherit;border:1px solid #ffffff25;background:#ffffff12;border-radius:14px;min-height:44px;padding:8px 12px}
+button,.file{cursor:pointer;touch-action:manipulation}
+input{width:100%;background:#0004}
+.on{background:linear-gradient(135deg,var(--g),var(--o));color:#221204;border-color:transparent;font-weight:700}
+.row{display:flex;gap:8px;align-items:center}.row>*{flex:1}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.two .c{margin:0 0 10px;padding:12px}
+small,.d{color:var(--d)}
+h1{font-size:24px;line-height:1.2;margin:8px 0 16px}h2{font-size:18px}
+.big{font-size:28px;font-weight:800;font-variant-numeric:tabular-nums}
+.opt{display:block;width:100%;text-align:left;padding:16px;margin-bottom:10px}
+.ring{width:148px;height:148px;border-radius:50%;margin:4px auto 8px;display:grid;place-items:center;background:conic-gradient(var(--o) calc(var(--v)*1%),#ffffff18 0)}
+.ring div{width:122px;height:122px;border-radius:50%;background:#1b1626;display:grid;place-content:center;text-align:center}
+.ring b{font-size:44px;line-height:1}
+svg{display:block;width:100%;max-height:300px}
+#timer{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);max-width:460px;margin:auto;background:#2a1d18;border-color:var(--o);z-index:5}
+[hidden]{display:none!important}
+.menu{position:absolute;right:0;top:50px;z-index:6;width:230px;background:#221c30}
+.menu>*{display:block;width:100%;margin-bottom:6px;text-align:left}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<div id="timer" class="c" hidden></div>
+<script>
+'use strict';
+const KEY='forma-v1';
+// * = bez początkujących, ~ = na czas; b = masa ciała, h = hantle, g = gumy
+const DB={
+c:{b:'Pompki,Pompki na kolanach,Pompki z nogami na krześle*,Pompki łucznicze*',h:'Wyciskanie hantli na podłodze,Rozpiętki na podłodze',g:'Wyciskanie gumy stojąc,Rozpiętki z gumą'},
+b:{b:'Superman,Odwrotne anioły leżąc,Przyciąganie ręcznika leżąc',h:'Wiosłowanie hantlami,Wiosłowanie jednorącz,Pullover z hantlą',g:'Wiosłowanie gumą siedząc,Ściąganie gumy z góry,Rozciąganie gumy przed sobą'},
+l:{b:'Przysiady,Wykroki w tył,Mostek biodrowy,Przysiad bułgarski*',h:'Przysiad goblet,Martwy ciąg rumuński z hantlami,Wykroki z hantlami',g:'Przysiady z gumą,Odwodzenie nóg z gumą,Mostek z gumą'},
+s:{b:'Pompki pike*,Krążenia ramion~,Unoszenie rąk w Y leżąc,Dotykanie barków w podporze',h:'Wyciskanie hantli nad głowę,Unoszenie hantli bokiem,Odwrotne rozpiętki z hantlami',g:'Wyciskanie gumy nad głowę,Unoszenie gumy bokiem,Face pull z gumą'},
+a:{b:'Pompki tyłem na krześle,Pompki diamentowe*,Izometryczne uginanie z ręcznikiem~',h:'Uginanie ramion z hantlami,Uginanie młotkowe,Prostowanie hantli zza głowy',g:'Uginanie ramion z gumą,Prostowanie ramion z gumą'},
+n:{b:'Deska~,Martwy robak,Brzuszki,Deska boczna~,Wspinaczka górska~',h:'Russian twist z hantlą,Skłony boczne z hantlą',g:'Pallof press z gumą,Brzuszki z gumą klęcząc'}};
+const M={c:'Klatka',b:'Plecy',l:'Nogi i pośladki',s:'Barki',a:'Ramiona',n:'Brzuch'};
+const X={};
+for(const m in DB)for(const q in DB[m])for(const r of DB[m][q].split(','))X[r.replace(/[*~]/g,'')]={m,q,hard:r.includes('*'),timed:r.includes('~')};
+const Q=[
+['goal','Jaki jest Twój główny cel?',['Redukcja wagi','Budowa mięśni','Kondycja i mobilność']],
+['level','Jaki masz poziom?',['Początkujący','Średniozaawansowany','Zaawansowany']],
+['days','Ile dni w tygodniu chcesz trenować?',['3 dni','4 dni','5 dni']],
+['gear','Jaki sprzęt masz w domu?',['Tylko masa własnego ciała','Hantle','Gumy oporowe','Hantle + gumy']],
+['time','Ile czasu masz na trening?',['15 min','30 min','45 min']]];
+const SPLIT=[
+[['Całe ciało A','lcbnsa'],['Całe ciało B','lbsnca'],['Całe ciało C','lcbans']],
+[['Góra A','cbsacb'],['Dół i brzuch A','lnllnl'],['Góra B','bcsabc'],['Dół i brzuch B','llnlln']],
+[['Pchanie','cscaca'],['Ciągnięcie','babnba'],['Nogi','llnlln'],['Góra','bcsabs'],['Brzuch i kondycja','nlnsln']]];
+const WD=[[1,3,5],[1,2,4,5],[1,2,3,4,5]];
+let S={v:1,p:null,start:null,days:{},kg:{}},step=0,draft={},menu=false,T=null;
+const $=s=>document.querySelector(s);
+const key=(d=new Date())=>d.toLocaleDateString('sv');
+const monday=d=>{const x=new Date(d);x.setHours(12,0,0,0);x.setDate(x.getDate()-(x.getDay()+6)%7);return x};
+const blank=()=>({water:0,sleep:0,protein:0,steps:0,ex:null,done:[],extra:null,score:0});
+const day=(k=key())=>S.days[k]||blank();
+const obj=o=>o&&typeof o==='object'&&!Array.isArray(o);
+function valid(o){
+ if(!obj(o)||o.v!==1||!obj(o.days)||!obj(o.kg)||typeof o.start!=='string'||!obj(o.p))return false;
+ const p=o.p;
+ if(!Q.every(([k,,a])=>Number.isInteger(p[k])&&a[p[k]])||!['steps','water','protein'].every(k=>p[k]>0))return false;
+ return Object.values(o.days).every(d=>obj(d)&&['water','sleep','protein','steps','score'].every(k=>Number.isFinite(d[k]))&&Array.isArray(d.done)&&(d.ex===null||Array.isArray(d.ex)&&d.ex.every(n=>Object.hasOwn(X,n))));
+}
+try{const o=JSON.parse(localStorage.getItem(KEY));if(valid(o))S=o}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){alert('Nie udało się zapisać danych. Zrób eksport kopii.')}}
+
+function build(i){
+ const p=S.p,used=[],allow=['b',p.gear===1||p.gear===3?'h':'',p.gear>1?'g':''];
+ return [...SPLIT[p.days][i][1].slice(0,[3,5,6][p.time])].map(m=>{
+  const all=Object.keys(X).filter(n=>X[n].m===m&&allow.includes(X[n].q)&&!(p.level===0&&X[n].hard)&&!used.includes(n));
+  all.sort((a,b)=>(X[a].q==='b')-(X[b].q==='b'));
+  const pick=all[all.length>1?i%2:0];used.push(pick);return pick;
+ }).filter(Boolean);
+}
+function today(){
+ const d=day(),w=WD[S.p.days].indexOf(new Date().getDay()),i=d.extra??w;
+ if(i<0)return{rest:true,list:[],d};
+ return{title:SPLIT[S.p.days][i][0],list:d.ex||build(i),i,d};
+}
+const sets=()=>S.p.level===2?4:3;
+const reps=n=>X[n].timed?[30,40,50][S.p.level]+' s':['12–15','8–12','15–20'][S.p.goal]+' powt.';
+function score(){
+ const t=today(),d=t.d,p=S.p,f=(a,b)=>Math.min(a/b,1);
+ const w=t.rest?1:f(t.list.reduce((s,_,i)=>s+(d.done[i]||0),0),t.list.length*sets());
+ return Math.round(20*(w+f(d.water,p.water)+f(d.sleep,8)+f(d.protein,p.protein)+f(d.steps,p.steps)));
+}
+function edit(fn){
+ const k=key(),d=S.days[k]||(S.days[k]=blank());
+ fn(d);d.score=score();save();render();
+}
+function streak(){
+ const d=new Date();d.setHours(12);let n=0;
+ if(day(key(d)).score<60)d.setDate(d.getDate()-1);
+ while(day(key(d)).score>=60){n++;d.setDate(d.getDate()-1)}
+ return n;
+}
+function heat(){
+ const h={},d=monday(new Date());
+ for(let i=0;i<7;i++){const r=day(key(d));(r.ex||[]).forEach((n,j)=>h[X[n].m]=(h[X[n].m]||0)+(r.done[j]||0));d.setDate(d.getDate()+1)}
+ return h;
+}
+function body(){
+ const h=heat(),f=m=>{const r=Math.min((h[m]||0)/15,1);return `fill="${h[m]?`hsl(${36-32*r} 95% ${62-8*r}%)`:'#4a4459'}"`};
+ const R=(m,x,y,w,ht)=>`<rect ${f(m)} x="${x}" y="${y}" width="${w}" height="${ht}" rx="5"/>`;
+ const base=`<circle cx="50" cy="16" r="11" fill="#625b72"/><circle cx="30" cy="40" r="8" ${f('s')}/><circle cx="70" cy="40" r="8" ${f('s')}/>${R('a',19,49,10,50)}${R('a',71,49,10,50)}${R('l',36,96,13,94)}${R('l',51,96,13,94)}`;
+ return `<svg viewBox="0 0 200 208" role="img" aria-label="Partie mięśniowe: przód i tył"><g>${base}${R('c',36,33,13,21)}${R('c',51,33,13,21)}${R('n',38,57,24,35)}</g><g transform="translate(100)">${base}<path ${f('b')} d="M36 33H64L59 80H41Z"/><rect x="40" y="83" width="20" height="10" rx="4" fill="#625b72"/></g><g fill="#a9a1b8" font-size="9" text-anchor="middle"><text x="50" y="204">przód</text><text x="150" y="204">tył</text></g></svg>
+ <small>Serie w tym tygodniu: ${Object.keys(M).map(m=>`${M[m]} ${h[m]||0}`).join(', ')}</small>`;
+}
+function tile(k,label,goal,steps,unit=''){
+ const v=day()[k];
+ return `<div class="c"><small>${label}</small><div class="big">${v}${unit}</div><small>cel ${goal}${unit}</small><div class="row" style="gap:4px;margin-top:6px"><button data-a="h" data-k="${k}" data-v="${-steps[0]}" aria-label="Odejmij: ${label}">−</button>${steps.map(s=>`<button class="on" style="padding:6px 2px" data-a="h" data-k="${k}" data-v="${s}" aria-label="${label} plus ${s}">+${steps.length>1||s>1?s:''}</button>`).join('')}</div></div>`;
+}
+function onboarding(){
+ const q=Q[step];
+ let h=`<small>Krok ${step+1} z 6</small>`;
+ if(q)h+=`<h1>${q[1]}</h1>${q[2].map((a,i)=>`<button class="opt c ${draft[q[0]]===i?'on':''}" data-a="pick" data-v="${i}">${a}</button>`).join('')}`;
+ else h+=`<h1>Twoje cele na każdy dzień</h1>${[['steps','Kroki',8000],['water','Szklanki wody',8],['protein','Białko (g)',120]].map(([k,l,v])=>`<label class="c" style="display:block">${l}<input id="${k}" type="number" inputmode="numeric" min="1" value="${draft[k]||v}"></label>`).join('')}<button class="on opt" data-a="finish">Ułóż mój plan</button>`;
+ if(step)h+='<button data-a="back">Wstecz</button>';
+ else if(S.p)h+='<button data-a="cancel">Anuluj</button>';
+ return h;
+}
+function workout(){
+ const t=today();
+ if(t.rest)return `<div class="c"><h2>Dzień regeneracji</h2><p class="d">Spacer, rozciąganie, sen. Punkty za trening są zaliczone.</p><br><button data-a="extra">Trenuj mimo to</button></div>`;
+ return `<h2 style="margin:16px 4px 8px">Dziś: ${t.title}</h2><p class="d" style="margin:0 4px 10px">Rozgrzej się 3–5 minut. Przerwij, jeśli coś boli.</p>`+t.list.map((n,i)=>`<div class="c"><div class="row"><div style="flex:3"><b>${n}</b><br><small>${M[X[n].m]}, ${sets()} × ${reps(n)}</small></div><button data-a="swap" data-i="${i}">Zamień</button></div>${X[n].q==='h'?`<label><small>Ciężar (kg)</small><input type="number" inputmode="decimal" min="0" step="0.5" data-kg="${n}" value="${Number(S.kg[n])||''}"></label>`:''}<div class="row" style="margin-top:8px;gap:6px">${Array.from({length:sets()},(_,j)=>`<button class="${j<(t.d.done[i]||0)?'on':''}" style="padding:12px 2px" data-a="set" data-i="${i}" data-j="${j}">Seria ${j+1}</button>`).join('')}</div></div>`).join('');
+}
+function render(){
+ if(!S.p||step>=0&&step!==null&&draft.open){$('#app').innerHTML=onboarding();return}
+ const p=S.p,v=score(),week=Math.round((monday(new Date())-monday(new Date(S.start+'T12:00')))/6048e5)+1,y=new Date();
+ y.setDate(y.getDate()-1);
+ const last=Object.keys(S.days).filter(k=>k<key()).sort().slice(-7).reverse();
+ $('#app').innerHTML=`<header class="row" style="position:relative;margin-bottom:10px;z-index:6"><div style="flex:4"><b>${new Date().toLocaleDateString('pl-PL',{weekday:'long',day:'numeric',month:'long'})}</b><br><small>Tydzień ${week} planu, passa: 🔥 ${streak()}</small></div><button data-a="menu" aria-label="Menu" style="flex:0 0 48px">⋮</button>
+ <div class="c menu" ${menu?'':'hidden'}><button data-a="redo">Ustawienia: kreator</button><button data-a="export">Eksportuj kopię (JSON)</button><label class="file">Importuj kopię (JSON)<input type="file" id="imp" accept=".json,application/json" hidden></label></div></header>
+ <div class="ring" style="--v:${v}"><div><b>${v}</b><small>wynik dnia</small></div></div>
+ <p class="d" style="text-align:center;margin-bottom:10px">Passa rośnie od 60 punktów.</p>
+ <div class="two">${tile('water','Woda',p.water,[1])}${tile('sleep','Sen',8,[0.5],' h')}</div>
+ <div class="c">${body()}</div>
+ <div class="two">${tile('protein','Białko',p.protein,[10,25],' g')}${tile('steps','Kroki',p.steps,[1000])}</div>
+ ${workout()}
+ ${last.length?`<div class="c"><h2>Ostatnie dni</h2>${last.map(k=>{const r=S.days[k];return `<p class="d">${k}: ${r.score} pkt, serie: ${r.done.reduce((a,b)=>a+(b||0),0)}</p>`}).join('')}</div>`:''}`;
+}
+function tick(){
+ const el=$('#timer');if(!T)return;
+ const s=Math.max(0,Math.ceil((T.end-Date.now())/1000));
+ el.innerHTML=`<div class="row"><b class="big">${s?s+' s':'Start!'}</b>${[45,60,90].map(n=>`<button class="${n===T.len?'on':''}" data-a="rest" data-v="${n}">${n}s</button>`).join('')}<button data-a="stop" aria-label="Zamknij stoper">✕</button></div>`;
+ if(!s){clearInterval(T.id);if(navigator.vibrate)navigator.vibrate(300)}
+}
+function rest(len){
+ if(T)clearInterval(T.id);
+ T={len,end:Date.now()+len*1000,id:setInterval(tick,1000)};
+ $('#timer').hidden=false;tick();
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-a]');if(!b)return;
+ const a=b.dataset.a,v=Number(b.dataset.v),i=Number(b.dataset.i),q=Q[step];
+ if(a==='pick'){draft[q[0]]=v;step++;render();scrollTo(0,0)}
+ else if(a==='back'){step--;render()}
+ else if(a==='cancel'){draft={};step=0;render()}
+ else if(a==='finish'){
+  for(const k of ['steps','water','protein'])draft[k]=Math.max(1,Math.round(Number($('#'+k).value))||1);
+  delete draft.open;S.p=draft;S.start=S.start||key();draft={};step=0;
+  edit(d=>{d.ex=null;d.done=[];d.extra=null});scrollTo(0,0);
+ }
+ else if(a==='menu'){menu=!menu;render()}
+ else if(a==='redo'){draft={...S.p,open:1};step=0;menu=false;render();scrollTo(0,0)}
+ else if(a==='export'){
+  const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));
+  l.download='forma-kopia-'+key()+'.json';l.click();setTimeout(()=>URL.revokeObjectURL(l.href),5000);menu=false;render();
+ }
+ else if(a==='h'){const k=b.dataset.k;edit(d=>d[k]=Math.max(0,Math.min(k==='sleep'?24:1e5,d[k]+v)))}
+ else if(a==='extra'){
+  const n=Object.values(S.days).filter(d=>d.done.some(x=>x)).length%SPLIT[S.p.days].length;
+  edit(d=>d.extra=n);
+ }
+ else if(a==='set'){
+  const t=today(),j=Number(b.dataset.j),old=t.d.done[i]||0,now=old===j+1?j:j+1;
+  edit(d=>{d.ex=t.list;d.done[i]=now});
+  if(now>old)rest(T?T.len:[60,90,45][S.p.goal]);
+ }
+ else if(a==='swap'){
+  const t=today(),cur=t.list[i],p=S.p,gear=['b',p.gear===1||p.gear===3?'h':'',p.gear>1?'g':''];
+  const all=Object.keys(X).filter(n=>X[n].m===X[cur].m&&gear.includes(X[n].q)&&!(p.level===0&&X[n].hard)&&(n===cur||!t.list.includes(n)));
+  if(all.length<2){alert('Brak innego ćwiczenia na tę partię.');return}
+  if(t.d.done[i]&&!confirm('Zamiana wyzeruje serie tego ćwiczenia. Kontynuować?'))return;
+  edit(d=>{d.ex=[...t.list];d.ex[i]=all[(all.indexOf(cur)+1)%all.length];d.done[i]=0});
+ }
+ else if(a==='rest')rest(v);
+ else if(a==='stop'){clearInterval(T.id);$('#timer').hidden=true}
+});
+document.addEventListener('change',e=>{
+ const el=e.target;
+ if(el.dataset.kg){S.kg[el.dataset.kg]=Math.max(0,Number(el.value)||0);const t=today();edit(d=>d.ex=t.list)}
+ else if(el.id==='imp'&&el.files[0])el.files[0].text().then(x=>{
+  const o=JSON.parse(x);if(!valid(o))throw 0;
+  if(confirm('Zastąpić obecne dane kopią?')){S=o;menu=false;save();render()}
+ }).catch(()=>alert('To nie jest poprawna kopia aplikacji Forma.'));
+});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(S.p&&!draft.open)render();tick()}});
+// ikona, manifest i tryb offline (tylko po https)
+(()=>{
+ const c=document.createElement('canvas');c.width=c.height=512;const g=c.getContext('2d');
+ g.fillStyle='#ff8a1f';g.fillRect(0,0,512,512);g.fillStyle='#221204';g.font='bold 320px system-ui';g.textAlign='center';g.fillText('F',256,370);
+ const icon=c.toDataURL();
+ const add=(rel,href)=>{const l=document.createElement('link');l.rel=rel;l.href=href;document.head.append(l)};
+ add('apple-touch-icon',icon);add('icon',icon);
+ if(location.protocol.startsWith('http')){
+  const url=location.href.split('#')[0];
+  add('manifest',URL.createObjectURL(new Blob([JSON.stringify({name:'Forma',short_name:'Forma',start_url:url,scope:new URL('.',url).href,display:'standalone',background_color:'#14111f',theme_color:'#14111f',icons:[{src:icon,sizes:'512x512',type:'image/png'}]})],{type:'application/manifest+json'})));
+  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+ }
+})();
+render();
+</script>
+</body>
+</html>
